@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/F0.ModbusConsole/F0.ModbusConsole.csproj" />
+    <Project Path="src/G3.Core/G3.Core.csproj" />
+    <Project Path="src/G3.Drivers.Modbus/G3.Drivers.Modbus.csproj" />
+    <Project Path="src/G3.Drivers.OpcUa/G3.Drivers.OpcUa.csproj" />
+    <Project Path="src/G3.Mqtt/G3.Mqtt.csproj" />
+    <Project Path="src/G3.Simulator/G3.Simulator.csproj" />
+    <Project Path="src/G3.Gateway/G3.Gateway.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/G3.Tests/G3.Tests.csproj" />
+  </Folder>
+</Solution>

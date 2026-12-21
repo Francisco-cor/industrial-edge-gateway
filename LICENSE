@@ -1,0 +1,15 @@
+GNU GENERAL PUBLIC LICENSE
+Version 2, June 1991
+
+Copyright (C) 1989, 1991 Free Software Foundation, Inc.
+51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+
+Everyone is permitted to copy and distribute verbatim copies
+of this license document, but changing it is not allowed.
+
+This project links against OPC Foundation UA-.NETStandard, which is licensed
+under the GPLv2 for non-members of the OPC Foundation (see docs/adr/ADR-302-opc-ua-stack-licensing.md).
+Accordingly, this public portfolio repository is distributed under the terms of
+the GNU General Public License version 2 (GPL-2.0).
+
+Full license text: https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt

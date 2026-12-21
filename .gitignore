@@ -1,0 +1,63 @@
+## .NET & Build outputs
+bin/
+obj/
+out/
+artifacts/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+*.dll
+*.exe
+*.pdb
+*.log
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+coverage/
+*.trx
+*.coverage
+*.coveragexml
+
+## NuGet & Local packages
+*.nupkg
+*.snupkg
+.nuget/
+packages/
+
+## IDEs & Editors
+.vs/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+*~
+
+## OS files
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+
+## Runtime, Certificates & Local Databases
+pki/
+certs/
+*.pfx
+*.pem
+*.key
+*.crt
+*.der
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+## Environment secrets
+.env
+.env.*
+!.env.example

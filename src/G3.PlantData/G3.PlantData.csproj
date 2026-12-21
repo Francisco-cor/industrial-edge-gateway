@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\G3.Core\G3.Core.csproj" />
+    <ProjectReference Include="..\G3.Historian\G3.Historian.csproj" />
+    <ProjectReference Include="..\G3.Sparkplug\G3.Sparkplug.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="MQTTnet" />
+  </ItemGroup>
+
+</Project>

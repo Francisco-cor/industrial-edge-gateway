@@ -5,6 +5,8 @@
     <Project Path="src/G3.Drivers.Modbus/G3.Drivers.Modbus.csproj" />
     <Project Path="src/G3.Drivers.OpcUa/G3.Drivers.OpcUa.csproj" />
     <Project Path="src/G3.Mqtt/G3.Mqtt.csproj" />
+    <Project Path="src/G3.Sparkplug/G3.Sparkplug.csproj" />
+    <Project Path="src/G3.StoreAndForward/G3.StoreAndForward.csproj" />
     <Project Path="src/G3.Simulator/G3.Simulator.csproj" />
     <Project Path="src/G3.Gateway/G3.Gateway.csproj" />
   </Folder>

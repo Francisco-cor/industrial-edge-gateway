@@ -5,9 +5,23 @@ mqtt:
   host: 127.0.0.1
   port: 1883
   clientId: g3-gw-laguna-01
+  protocol: sparkplugb
   topicPrefix: g3/v1/raw
   qualityOfService: 1
   reconnectDelayMs: 2000
+
+sparkplug:
+  groupId: acme.laguna.moldeo
+  edgeNodeId: linea1
+  useAliases: true
+
+storeAndForward:
+  enabled: true
+  databasePath: ./g3-store-and-forward.db
+  maxDiskBytes: 268435456
+  maxRows: 5000000
+  maxDrainSamplesPerSecond: 5000
+  drainBatchSize: 250
 
 sources:
   - name: plc-opcua-linea1
@@ -39,6 +53,7 @@ tags:
     deadband: 0
     samplingMs: 500
     g1AssetCode: ASSET-INY-01
+    priority: Alarm
 
   - path: acme/laguna/moldeo/linea1/iny01/motor/vibracion_rms
     source: plc-opcua-linea1
@@ -48,6 +63,7 @@ tags:
     deadband: 0.05
     samplingMs: 500
     g1AssetCode: ASSET-INY-01-MOT
+    priority: Alarm
 
   - path: acme/laguna/moldeo/linea1/iny01/motor/temperatura_c
     source: plc-opcua-linea1
@@ -57,6 +73,7 @@ tags:
     deadband: 0.1
     samplingMs: 1000
     g1AssetCode: ASSET-INY-01-MOT
+    priority: Normal
 
   - path: acme/laguna/moldeo/linea1/iny01/piezas_buenas
     source: plc-opcua-linea1
@@ -66,6 +83,7 @@ tags:
     deadband: 0
     samplingMs: 1000
     g1AssetCode: ASSET-INY-01
+    priority: Normal
 
   - path: acme/laguna/moldeo/linea1/iny01/piezas_scrap
     source: plc-opcua-linea1
@@ -75,6 +93,7 @@ tags:
     deadband: 0
     samplingMs: 1000
     g1AssetCode: ASSET-INY-01
+    priority: Normal
 
   # Inyectora 02 (Modbus TCP — degradación de bomba hidráulica, escalado raw -> ingeniería)
   - path: acme/laguna/moldeo/linea1/iny02/estado_codigo
@@ -86,6 +105,7 @@ tags:
     deadband: 0
     samplingMs: 1000
     g1AssetCode: ASSET-INY-02
+    priority: Alarm
 
   - path: acme/laguna/moldeo/linea1/iny02/bomba/temperatura_c
     source: plc-modbus-linea1
@@ -101,6 +121,7 @@ tags:
     deadband: 0.2
     samplingMs: 1000
     g1AssetCode: ASSET-INY-02-PUMP
+    priority: Alarm
 
   - path: acme/laguna/moldeo/linea1/iny02/bomba/corriente_a
     source: plc-modbus-linea1
@@ -116,6 +137,7 @@ tags:
     deadband: 0.1
     samplingMs: 1000
     g1AssetCode: ASSET-INY-02-PUMP
+    priority: Normal
 
   - path: acme/laguna/moldeo/linea1/iny02/piezas_buenas
     source: plc-modbus-linea1
@@ -126,6 +148,7 @@ tags:
     deadband: 0
     samplingMs: 1000
     g1AssetCode: ASSET-INY-02
+    priority: Normal
 
   - path: acme/laguna/moldeo/linea1/iny02/piezas_scrap
     source: plc-modbus-linea1
@@ -136,6 +159,7 @@ tags:
     deadband: 0
     samplingMs: 1000
     g1AssetCode: ASSET-INY-02
+    priority: Low
 
   # Inyectora 03 (OPC UA — máquina referencia saludable)
   - path: acme/laguna/moldeo/linea1/iny03/estado
@@ -146,6 +170,7 @@ tags:
     deadband: 0
     samplingMs: 500
     g1AssetCode: ASSET-INY-03
+    priority: Normal
 
   - path: acme/laguna/moldeo/linea1/iny03/motor/vibracion_rms
     source: plc-opcua-linea1
@@ -155,3 +180,4 @@ tags:
     deadband: 0.05
     samplingMs: 500
     g1AssetCode: ASSET-INY-03-MOT
+    priority: Low

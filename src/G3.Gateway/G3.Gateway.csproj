@@ -9,6 +9,8 @@
     <ProjectReference Include="..\G3.Drivers.Modbus\G3.Drivers.Modbus.csproj" />
     <ProjectReference Include="..\G3.Drivers.OpcUa\G3.Drivers.OpcUa.csproj" />
     <ProjectReference Include="..\G3.Mqtt\G3.Mqtt.csproj" />
+    <ProjectReference Include="..\G3.Sparkplug\G3.Sparkplug.csproj" />
+    <ProjectReference Include="..\G3.StoreAndForward\G3.StoreAndForward.csproj" />
   </ItemGroup>
 
   <ItemGroup>

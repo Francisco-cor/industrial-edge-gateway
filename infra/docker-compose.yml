@@ -6,3 +6,14 @@ services:
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
     restart: unless-stopped
+
+  # Toxiproxy sits in front of Mosquitto on port 1884 for F2 network-outage chaos testing.
+  # Admin API on http://127.0.0.1:8474
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.11.0
+    depends_on:
+      - mosquitto
+    ports:
+      - "8474:8474"
+      - "1884:1884"
+    restart: unless-stopped

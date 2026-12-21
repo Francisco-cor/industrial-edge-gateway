@@ -24,9 +24,32 @@
         "host": { "type": "string", "minLength": 1 },
         "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
         "clientId": { "type": "string", "minLength": 1 },
+        "protocol": { "type": "string", "enum": ["json", "sparkplugb"] },
         "topicPrefix": { "type": "string" },
         "qualityOfService": { "type": "integer", "enum": [0, 1] },
         "reconnectDelayMs": { "type": "integer", "minimum": 100, "maximum": 60000 }
+      }
+    },
+    "sparkplug": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "groupId": { "type": "string", "minLength": 1, "pattern": "^[^/#+]+$" },
+        "edgeNodeId": { "type": "string", "minLength": 1, "pattern": "^[^/#+]+$" },
+        "primaryHostId": { "type": "string", "minLength": 1, "pattern": "^[^/#+]+$" },
+        "useAliases": { "type": "boolean" }
+      }
+    },
+    "storeAndForward": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "databasePath": { "type": "string", "minLength": 1 },
+        "maxDiskBytes": { "type": "integer", "minimum": 4096 },
+        "maxRows": { "type": "integer", "minimum": 10 },
+        "maxDrainSamplesPerSecond": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+        "drainBatchSize": { "type": "integer", "minimum": 1, "maximum": 2000 }
       }
     },
     "sources": {
@@ -86,7 +109,8 @@
           "samplingMs": { "type": "integer", "minimum": 50, "maximum": 300000 },
           "g1AssetCode": { "type": "string", "minLength": 1 },
           "modbusArea": { "type": "string", "enum": ["HoldingRegister", "InputRegister"] },
-          "wordSwap": { "type": "boolean" }
+          "wordSwap": { "type": "boolean" },
+          "priority": { "type": "string", "enum": ["Low", "Normal", "Alarm"] }
         }
       }
     }

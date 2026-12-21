@@ -6,6 +6,8 @@ using G3.Core.Pipeline;
 using G3.Drivers.Modbus;
 using G3.Drivers.OpcUa;
 using G3.Mqtt;
+using G3.Sparkplug;
+using G3.StoreAndForward;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -44,16 +46,19 @@ public sealed class DefaultTagSourceFactory : ITagSourceFactory
 public sealed record GatewayOptions(string ConfigPath, string SchemaPath);
 
 /// <summary>
-/// Core edge gateway orchestrator (BackgroundService):
+/// Core edge gateway orchestrator (F1 + F2):
 /// - Maintains one isolated worker per configured ITagSource feeding a bounded Channel&lt;Sample&gt;.
-/// - Processes scaling, deadband, and per-tag sequence numbers.
-/// - Publishes to MQTT with automatic reconnect.
+/// - Processes scaling, deadband, priorities, and per-tag sequence numbers.
+/// - Supports both F1 JSON MQTT and F2 Sparkplug B Protobuf UNS.
+/// - Optional SQLite WAL store-and-forward guarantees 0 sample loss during network outages,
+///   strict per-tag ordering, `is_historical = true` on drained samples, and rate-limited draining.
 /// - Supports hot-reloading gateway.yaml without restarting the service.
 /// </summary>
 public sealed class EdgeGatewayEngine : IAsyncDisposable
 {
     private readonly ITagSourceFactory _sourceFactory;
-    private readonly Func<MqttConfig, IMqttPublisher> _publisherFactory;
+    private readonly Func<GatewayConfig, IMqttPublisher> _publisherFactory;
+    private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<EdgeGatewayEngine> _logger;
     private readonly SampleProcessor _processor;
     private readonly Channel<Sample> _channel;
@@ -64,24 +69,45 @@ public sealed class EdgeGatewayEngine : IAsyncDisposable
     private CancellationTokenSource? _sourcesCts;
     private List<(ITagSource Source, Task Worker)> _sourceWorkers = [];
     private IMqttPublisher? _publisher;
+    private SqliteSampleStore? _store;
+    private StoreAndForwardDrainer? _drainer;
     private Task? _publisherLoop;
+    private Task? _drainLoop;
     private long _droppedSamples;
     private long _deadbandSuppressed;
 
     public long DroppedSamples => Interlocked.Read(ref _droppedSamples);
     public long DeadbandSuppressed => Interlocked.Read(ref _deadbandSuppressed);
     public long PublishedSamples => _publisher?.PublishedCount ?? 0;
+    public IMqttPublisher? Publisher => _publisher;
+    public SqliteSampleStore? Store => _store;
 
     public EdgeGatewayEngine(
         GatewayConfig initialConfig,
         ITagSourceFactory sourceFactory,
         Func<MqttConfig, IMqttPublisher> publisherFactory,
         ILogger<EdgeGatewayEngine> logger)
+        : this(
+            initialConfig,
+            sourceFactory,
+            cfg => publisherFactory(cfg.Mqtt),
+            Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance,
+            logger)
+    {
+    }
+
+    public EdgeGatewayEngine(
+        GatewayConfig initialConfig,
+        ITagSourceFactory sourceFactory,
+        Func<GatewayConfig, IMqttPublisher> publisherFactory,
+        ILoggerFactory loggerFactory,
+        ILogger<EdgeGatewayEngine>? logger = null)
     {
         _activeConfig = initialConfig;
         _sourceFactory = sourceFactory;
         _publisherFactory = publisherFactory;
-        _logger = logger;
+        _loggerFactory = loggerFactory;
+        _logger = logger ?? loggerFactory.CreateLogger<EdgeGatewayEngine>();
         _processor = new SampleProcessor(initialConfig.Tags);
 
         var capacity = Math.Max(16, initialConfig.ChannelCapacity);
@@ -95,6 +121,20 @@ public sealed class EdgeGatewayEngine : IAsyncDisposable
             _ => Interlocked.Increment(ref _droppedSamples));
     }
 
+    public static IMqttPublisher CreateDefaultPublisher(GatewayConfig config, ILoggerFactory loggerFactory)
+    {
+        if (string.Equals(config.Mqtt.Protocol, "sparkplugb", StringComparison.OrdinalIgnoreCase))
+        {
+            return new SparkplugEdgeNodePublisher(
+                config.Mqtt,
+                config.Sparkplug,
+                config.Tags,
+                loggerFactory.CreateLogger<SparkplugEdgeNodePublisher>());
+        }
+
+        return new MqttJsonPublisher(config.Mqtt, loggerFactory.CreateLogger<MqttJsonPublisher>());
+    }
+
     public IReadOnlyList<SourceHealth> GetSourceHealthSnapshot()
     {
         lock (_reloadLock)
@@ -106,13 +146,50 @@ public sealed class EdgeGatewayEngine : IAsyncDisposable
     public Task StartAsync(CancellationToken cancellationToken)
     {
         _engineCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        _publisher = _publisherFactory(_activeConfig.Mqtt);
+        _publisher = _publisherFactory(_activeConfig);
+
+        if (_activeConfig.StoreAndForward.Enabled)
+        {
+            _store = new SqliteSampleStore(
+                _activeConfig.StoreAndForward,
+                _loggerFactory.CreateLogger<SqliteSampleStore>());
+            _drainer = new StoreAndForwardDrainer(
+                _store,
+                _activeConfig.StoreAndForward,
+                _loggerFactory.CreateLogger<StoreAndForwardDrainer>());
+
+            _store.DiskPolicyEvictionOccurred += metrics =>
+            {
+                if (_publisher is not null)
+                {
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            await _publisher.PublishGatewayDiagnosticAsync(
+                                "StoreAndForward/DiskEvictions",
+                                metrics.EvictedTotal + metrics.IncomingDroppedTotal,
+                                CancellationToken.None);
+                        }
+                        catch
+                        {
+                            // Best-effort diagnostic emission.
+                        }
+                    }, CancellationToken.None);
+                }
+            };
+
+            _drainLoop = Task.Run(() => RunStoreAndForwardLoopAsync(_engineCts.Token), CancellationToken.None);
+        }
+
         _publisherLoop = Task.Run(() => RunPublisherLoopAsync(_engineCts.Token), CancellationToken.None);
         StartSourceWorkers(_activeConfig, _engineCts.Token);
 
         _logger.LogInformation(
-            "EdgeGateway '{GatewayId}' started with {Sources} sources, {Tags} tags, channelCapacity={Capacity}.",
+            "EdgeGateway '{GatewayId}' started: protocol={Protocol}, storeAndForward={Saf}, sources={Sources}, tags={Tags}, channelCapacity={Capacity}.",
             _activeConfig.GatewayId,
+            _activeConfig.Mqtt.Protocol,
+            _activeConfig.StoreAndForward.Enabled,
             _activeConfig.Sources.Count,
             _activeConfig.Tags.Count,
             _activeConfig.ChannelCapacity);
@@ -132,6 +209,11 @@ public sealed class EdgeGatewayEngine : IAsyncDisposable
             newConfig.Tags.Count);
 
         _processor.UpdateTags(newConfig.Tags);
+        if (_publisher is not null)
+        {
+            await _publisher.UpdateCatalogAsync(newConfig.Tags, _engineCts.Token);
+        }
+
         await StopSourceWorkersAsync();
 
         lock (_reloadLock)
@@ -164,10 +246,28 @@ public sealed class EdgeGatewayEngine : IAsyncDisposable
             }
         }
 
+        if (_drainLoop is not null)
+        {
+            try
+            {
+                await _drainLoop;
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected on shutdown.
+            }
+        }
+
         if (_publisher is not null)
         {
             await _publisher.DisposeAsync();
             _publisher = null;
+        }
+
+        if (_store is not null)
+        {
+            await _store.DisposeAsync();
+            _store = null;
         }
 
         _engineCts?.Dispose();
@@ -250,7 +350,7 @@ public sealed class EdgeGatewayEngine : IAsyncDisposable
 
     private async Task RunPublisherLoopAsync(CancellationToken ct)
     {
-        const int maxWaveSize = 32;
+        const int maxWaveSize = 64;
         var reconnectDelay = TimeSpan.FromMilliseconds(Math.Max(200, _activeConfig.Mqtt.ReconnectDelayMs));
         var wave = new List<Sample>(maxWaveSize);
         var waveTags = new HashSet<string>(StringComparer.Ordinal);
@@ -260,11 +360,10 @@ public sealed class EdgeGatewayEngine : IAsyncDisposable
             wave.Clear();
             waveTags.Clear();
 
-            // Drain up to maxWaveSize distinct-tag samples to pipeline QoS 1 PUBACKs
-            // while strictly preserving FIFO order per tag.
+            // Drain up to maxWaveSize distinct-tag samples while preserving strict FIFO order per tag.
             while (wave.Count < maxWaveSize && _channel.Reader.TryPeek(out var peeked))
             {
-                if (waveTags.Contains(peeked.TagPath))
+                if (_store is null && waveTags.Contains(peeked.TagPath))
                 {
                     break;
                 }
@@ -290,9 +389,42 @@ public sealed class EdgeGatewayEngine : IAsyncDisposable
                 continue;
             }
 
+            // F2 Store-and-Forward mode: never lose a sample and preserve strict per-tag ordering.
+            if (_store is not null)
+            {
+                var canSendLiveDirectly = _publisher is { IsReadyToPublish: true } && _store.QueuedCount == 0;
+                if (canSendLiveDirectly)
+                {
+                    try
+                    {
+                        await _publisher!.PublishBatchAsync(wave, ct);
+                        continue;
+                    }
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                    {
+                        await _store.EnqueueBatchAsync(wave, CancellationToken.None);
+                        return;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex,
+                            "Live MQTT publish failed for {Count} samples; persisting to SQLite store-and-forward.",
+                            wave.Count);
+                    }
+                }
+
+                await _store.EnqueueBatchAsync(wave, ct);
+                continue;
+            }
+
+            // F1 Direct mode (no disk store-and-forward): pipeline QoS 1 publishes with distinct tags.
             if (wave.Count == 1)
             {
                 await PublishWithRetryAsync(wave[0], reconnectDelay, ct);
+            }
+            else if (_publisher is SparkplugEdgeNodePublisher)
+            {
+                await PublishBatchWithRetryAsync(wave, reconnectDelay, ct);
             }
             else
             {
@@ -307,6 +439,55 @@ public sealed class EdgeGatewayEngine : IAsyncDisposable
         }
     }
 
+    private async Task RunStoreAndForwardLoopAsync(CancellationToken ct)
+    {
+        var reconnectDelay = TimeSpan.FromMilliseconds(Math.Max(150, _activeConfig.Mqtt.ReconnectDelayMs));
+
+        while (!ct.IsCancellationRequested)
+        {
+            if (_publisher is null || _store is null || _drainer is null)
+            {
+                return;
+            }
+
+            try
+            {
+                if (!_publisher.IsConnected)
+                {
+                    await _publisher.ConnectAsync(ct);
+                }
+
+                if (_publisher.IsReadyToPublish && _store.QueuedCount > 0)
+                {
+                    var drained = await _drainer.DrainOnceAsync(_publisher, ct);
+                    if (drained > 0)
+                    {
+                        continue;
+                    }
+                }
+
+                await Task.Delay(50, ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Store-and-forward broker connect/drain failed (queued={Queued}); retrying in {DelayMs} ms.",
+                    _store.QueuedCount, reconnectDelay.TotalMilliseconds);
+                try
+                {
+                    await Task.Delay(reconnectDelay, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+            }
+        }
+    }
+
     private async Task PublishWithRetryAsync(Sample processed, TimeSpan reconnectDelay, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
@@ -315,6 +496,11 @@ public sealed class EdgeGatewayEngine : IAsyncDisposable
             {
                 if (_publisher is not null)
                 {
+                    if (!_publisher.IsConnected)
+                    {
+                        await _publisher.ConnectAsync(ct);
+                    }
+
                     await _publisher.PublishAsync(processed, ct);
                 }
 
@@ -328,6 +514,37 @@ public sealed class EdgeGatewayEngine : IAsyncDisposable
             {
                 _logger.LogWarning(ex, "MQTT publish failed for '{Tag}'; retrying in {DelayMs} ms.",
                     processed.TagPath, reconnectDelay.TotalMilliseconds);
+                await Task.Delay(reconnectDelay, ct);
+            }
+        }
+    }
+
+    private async Task PublishBatchWithRetryAsync(List<Sample> batch, TimeSpan reconnectDelay, CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                if (_publisher is not null)
+                {
+                    if (!_publisher.IsConnected)
+                    {
+                        await _publisher.ConnectAsync(ct);
+                    }
+
+                    await _publisher.PublishBatchAsync(batch, ct);
+                }
+
+                return;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "MQTT batch publish failed ({Count} samples); retrying in {DelayMs} ms.",
+                    batch.Count, reconnectDelay.TotalMilliseconds);
                 await Task.Delay(reconnectDelay, ct);
             }
         }
@@ -371,8 +588,8 @@ public sealed class GatewayHostedService : BackgroundService
         _engine = new EdgeGatewayEngine(
             _watcher.CurrentConfig,
             _sourceFactory,
-            mqttCfg => new MqttJsonPublisher(mqttCfg, _loggerFactory.CreateLogger<MqttJsonPublisher>()),
-            _loggerFactory.CreateLogger<EdgeGatewayEngine>());
+            cfg => EdgeGatewayEngine.CreateDefaultPublisher(cfg, _loggerFactory),
+            _loggerFactory);
 
         _watcher.ConfigReloaded += newConfig =>
         {
@@ -387,10 +604,13 @@ public sealed class GatewayHostedService : BackgroundService
             while (await healthTimer.WaitForNextTickAsync(stoppingToken))
             {
                 var health = _engine.GetSourceHealthSnapshot();
+                var safQueued = _engine.Store?.QueuedCount ?? 0;
+                var safEvicted = _engine.Store?.EvictedTotal ?? 0;
+
                 foreach (var h in health)
                 {
                     _logger.LogInformation(
-                        "[Health] source={Source} ({Protocol}) connected={Connected} samples={Samples} bad={Bad} reconnects={Reconnects} | published={Published} suppressed={Suppressed} dropped={Dropped}",
+                        "[Health] source={Source} ({Protocol}) connected={Connected} samples={Samples} bad={Bad} reconnects={Reconnects} | published={Published} safQueued={SafQueued} safEvicted={SafEvicted} dropped={Dropped}",
                         h.SourceName,
                         h.Protocol,
                         h.IsConnected,
@@ -398,7 +618,8 @@ public sealed class GatewayHostedService : BackgroundService
                         h.BadSamplesProduced,
                         h.ReconnectCount,
                         _engine.PublishedSamples,
-                        _engine.DeadbandSuppressed,
+                        safQueued,
+                        safEvicted,
                         _engine.DroppedSamples);
                 }
             }

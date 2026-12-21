@@ -2,6 +2,12 @@ using G3.Gateway;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
+if (args.Contains("--benchmark-f2-outage", StringComparer.OrdinalIgnoreCase))
+{
+    var exitCode = await OutageBenchmarkRunner.RunAsync();
+    return exitCode;
+}
+
 var configPath = GetArg(args, "--config") ?? Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "config", "gateway.yaml");
 var schemaPath = GetArg(args, "--schema") ?? Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "config", "gateway.schema.json");
 
@@ -22,6 +28,7 @@ builder.Services.AddHostedService<GatewayHostedService>();
 
 var host = builder.Build();
 await host.RunAsync();
+return 0;
 
 static string? GetArg(string[] args, string name)
 {

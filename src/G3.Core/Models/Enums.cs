@@ -29,3 +29,11 @@ public enum ModbusRegisterArea
     HoldingRegister = 3,
     InputRegister = 4
 }
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum SamplePriority
+{
+    Low = 0,
+    Normal = 1,
+    Alarm = 2
+}

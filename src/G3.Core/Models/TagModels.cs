@@ -33,6 +33,7 @@ public sealed record TagDefinition
     public string? G1AssetCode { get; init; }
     public ModbusRegisterArea ModbusArea { get; init; } = ModbusRegisterArea.HoldingRegister;
     public bool WordSwap { get; init; }
+    public SamplePriority Priority { get; init; } = SamplePriority.Normal;
 }
 
 public sealed record Sample
@@ -45,4 +46,6 @@ public sealed record Sample
     public long Seq { get; init; }
     public string? Unit { get; init; }
     public string? G1AssetCode { get; init; }
+    public bool IsHistorical { get; init; }
+    public SamplePriority Priority { get; init; } = SamplePriority.Normal;
 }

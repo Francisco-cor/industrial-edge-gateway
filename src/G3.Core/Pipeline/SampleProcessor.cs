@@ -88,12 +88,17 @@ public sealed class SampleProcessor
             state.LastEmittedValue = transformedValue;
             state.LastEmittedQuality = rawSample.Quality;
 
+            var effectivePriority = rawSample.Quality == SampleQuality.Bad
+                ? SamplePriority.Alarm
+                : (rawSample.Priority > def.Priority ? rawSample.Priority : def.Priority);
+
             return rawSample with
             {
                 Value = transformedValue,
                 Seq = state.Sequence,
                 Unit = string.IsNullOrEmpty(def.Unit) ? rawSample.Unit : def.Unit,
-                G1AssetCode = def.G1AssetCode ?? rawSample.G1AssetCode
+                G1AssetCode = def.G1AssetCode ?? rawSample.G1AssetCode,
+                Priority = effectivePriority
             };
         }
     }

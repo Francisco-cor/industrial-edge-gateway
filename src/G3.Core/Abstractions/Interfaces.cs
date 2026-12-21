@@ -24,7 +24,17 @@ public interface ITagSource : IAsyncDisposable
 public interface IMqttPublisher : IAsyncDisposable
 {
     bool IsConnected { get; }
+    bool IsReadyToPublish => IsConnected;
     long PublishedCount { get; }
     Task ConnectAsync(CancellationToken cancellationToken);
     Task PublishAsync(Sample sample, CancellationToken cancellationToken);
+    async Task PublishBatchAsync(IReadOnlyList<Sample> samples, CancellationToken cancellationToken)
+    {
+        foreach (var sample in samples)
+        {
+            await PublishAsync(sample, cancellationToken);
+        }
+    }
+    Task UpdateCatalogAsync(IReadOnlyList<TagDefinition> tags, CancellationToken cancellationToken) => Task.CompletedTask;
+    Task PublishGatewayDiagnosticAsync(string metricName, long value, CancellationToken cancellationToken) => Task.CompletedTask;
 }

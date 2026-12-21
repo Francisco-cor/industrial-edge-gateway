@@ -1,0 +1,157 @@
+gatewayId: gw-laguna-moldeo-01
+channelCapacity: 10000
+
+mqtt:
+  host: 127.0.0.1
+  port: 1883
+  clientId: g3-gw-laguna-01
+  topicPrefix: g3/v1/raw
+  qualityOfService: 1
+  reconnectDelayMs: 2000
+
+sources:
+  - name: plc-opcua-linea1
+    type: opcua
+    endpoint: opc.tcp://127.0.0.1:4840/G3/PlantSimulator
+    securityPolicy: None
+    defaultSamplingMs: 500
+    reconnectDelayMs: 1500
+    timeoutMs: 5000
+
+  - name: plc-modbus-linea1
+    type: modbus
+    host: 127.0.0.1
+    port: 5020
+    unitId: 1
+    maxBatchRegisters: 120
+    maxBatchGap: 8
+    defaultSamplingMs: 1000
+    reconnectDelayMs: 1500
+    timeoutMs: 3000
+
+tags:
+  # Inyectora 01 (OPC UA — degradación de rodamiento de motor)
+  - path: acme/laguna/moldeo/linea1/iny01/estado
+    source: plc-opcua-linea1
+    address: ns=2;s=iny01.state
+    dataType: String
+    unit: ""
+    deadband: 0
+    samplingMs: 500
+    g1AssetCode: ASSET-INY-01
+
+  - path: acme/laguna/moldeo/linea1/iny01/motor/vibracion_rms
+    source: plc-opcua-linea1
+    address: ns=2;s=iny01.motor.vibration_rms
+    dataType: Float64
+    unit: mm/s
+    deadband: 0.05
+    samplingMs: 500
+    g1AssetCode: ASSET-INY-01-MOT
+
+  - path: acme/laguna/moldeo/linea1/iny01/motor/temperatura_c
+    source: plc-opcua-linea1
+    address: ns=2;s=iny01.motor.temperature_c
+    dataType: Float64
+    unit: C
+    deadband: 0.1
+    samplingMs: 1000
+    g1AssetCode: ASSET-INY-01-MOT
+
+  - path: acme/laguna/moldeo/linea1/iny01/piezas_buenas
+    source: plc-opcua-linea1
+    address: ns=2;s=iny01.good_parts
+    dataType: Int32
+    unit: pcs
+    deadband: 0
+    samplingMs: 1000
+    g1AssetCode: ASSET-INY-01
+
+  - path: acme/laguna/moldeo/linea1/iny01/piezas_scrap
+    source: plc-opcua-linea1
+    address: ns=2;s=iny01.scrap_parts
+    dataType: Int32
+    unit: pcs
+    deadband: 0
+    samplingMs: 1000
+    g1AssetCode: ASSET-INY-01
+
+  # Inyectora 02 (Modbus TCP — degradación de bomba hidráulica, escalado raw -> ingeniería)
+  - path: acme/laguna/moldeo/linea1/iny02/estado_codigo
+    source: plc-modbus-linea1
+    address: "10"
+    dataType: UInt16
+    modbusArea: HoldingRegister
+    unit: ""
+    deadband: 0
+    samplingMs: 1000
+    g1AssetCode: ASSET-INY-02
+
+  - path: acme/laguna/moldeo/linea1/iny02/bomba/temperatura_c
+    source: plc-modbus-linea1
+    address: "11"
+    dataType: UInt16
+    modbusArea: HoldingRegister
+    scale:
+      rawMin: 0
+      rawMax: 10000
+      engMin: 0
+      engMax: 150
+    unit: C
+    deadband: 0.2
+    samplingMs: 1000
+    g1AssetCode: ASSET-INY-02-PUMP
+
+  - path: acme/laguna/moldeo/linea1/iny02/bomba/corriente_a
+    source: plc-modbus-linea1
+    address: "12"
+    dataType: UInt16
+    modbusArea: HoldingRegister
+    scale:
+      rawMin: 0
+      rawMax: 10000
+      engMin: 0
+      engMax: 100
+    unit: A
+    deadband: 0.1
+    samplingMs: 1000
+    g1AssetCode: ASSET-INY-02-PUMP
+
+  - path: acme/laguna/moldeo/linea1/iny02/piezas_buenas
+    source: plc-modbus-linea1
+    address: "13"
+    dataType: UInt16
+    modbusArea: HoldingRegister
+    unit: pcs
+    deadband: 0
+    samplingMs: 1000
+    g1AssetCode: ASSET-INY-02
+
+  - path: acme/laguna/moldeo/linea1/iny02/piezas_scrap
+    source: plc-modbus-linea1
+    address: "14"
+    dataType: UInt16
+    modbusArea: HoldingRegister
+    unit: pcs
+    deadband: 0
+    samplingMs: 1000
+    g1AssetCode: ASSET-INY-02
+
+  # Inyectora 03 (OPC UA — máquina referencia saludable)
+  - path: acme/laguna/moldeo/linea1/iny03/estado
+    source: plc-opcua-linea1
+    address: ns=2;s=iny03.state
+    dataType: String
+    unit: ""
+    deadband: 0
+    samplingMs: 500
+    g1AssetCode: ASSET-INY-03
+
+  - path: acme/laguna/moldeo/linea1/iny03/motor/vibracion_rms
+    source: plc-opcua-linea1
+    address: ns=2;s=iny03.motor.vibration_rms
+    dataType: Float64
+    unit: mm/s
+    deadband: 0.05
+    samplingMs: 500
+    g1AssetCode: ASSET-INY-03-MOT

@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://g3.industrial/schemas/gateway.schema.json",
+  "title": "G3 Industrial Edge Gateway Configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["gatewayId", "mqtt", "sources", "tags"],
+  "properties": {
+    "gatewayId": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-zA-Z0-9._-]+$"
+    },
+    "channelCapacity": {
+      "type": "integer",
+      "minimum": 16,
+      "maximum": 1000000
+    },
+    "mqtt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host", "port", "clientId"],
+      "properties": {
+        "host": { "type": "string", "minLength": 1 },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "clientId": { "type": "string", "minLength": 1 },
+        "topicPrefix": { "type": "string" },
+        "qualityOfService": { "type": "integer", "enum": [0, 1] },
+        "reconnectDelayMs": { "type": "integer", "minimum": 100, "maximum": 60000 }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "type"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "pattern": "^[a-zA-Z0-9._-]+$" },
+          "type": { "type": "string", "enum": ["opcua", "modbus"] },
+          "endpoint": { "type": "string", "minLength": 1 },
+          "securityPolicy": { "type": "string", "enum": ["None", "Basic256Sha256"] },
+          "host": { "type": "string", "minLength": 1 },
+          "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+          "unitId": { "type": "integer", "minimum": 0, "maximum": 255 },
+          "maxBatchRegisters": { "type": "integer", "minimum": 1, "maximum": 125 },
+          "maxBatchGap": { "type": "integer", "minimum": 0, "maximum": 64 },
+          "defaultSamplingMs": { "type": "integer", "minimum": 50, "maximum": 300000 },
+          "reconnectDelayMs": { "type": "integer", "minimum": 100, "maximum": 60000 },
+          "timeoutMs": { "type": "integer", "minimum": 200, "maximum": 60000 }
+        }
+      }
+    },
+    "tags": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "source", "address", "dataType"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]+(/[a-z0-9_-]+){4,}$"
+          },
+          "source": { "type": "string", "minLength": 1 },
+          "address": { "type": "string", "minLength": 1 },
+          "dataType": {
+            "type": "string",
+            "enum": ["Float64", "Float32", "Int16", "UInt16", "Int32", "UInt32", "Boolean", "String"]
+          },
+          "scale": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rawMin", "rawMax", "engMin", "engMax"],
+            "properties": {
+              "rawMin": { "type": "number" },
+              "rawMax": { "type": "number" },
+              "engMin": { "type": "number" },
+              "engMax": { "type": "number" }
+            }
+          },
+          "unit": { "type": "string" },
+          "deadband": { "type": "number", "minimum": 0 },
+          "samplingMs": { "type": "integer", "minimum": 50, "maximum": 300000 },
+          "g1AssetCode": { "type": "string", "minLength": 1 },
+          "modbusArea": { "type": "string", "enum": ["HoldingRegister", "InputRegister"] },
+          "wordSwap": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\G3.Core\G3.Core.csproj" />
+    <ProjectReference Include="..\..\src\G3.Drivers.Modbus\G3.Drivers.Modbus.csproj" />
+    <ProjectReference Include="..\..\src\G3.Drivers.OpcUa\G3.Drivers.OpcUa.csproj" />
+    <ProjectReference Include="..\..\src\G3.Mqtt\G3.Mqtt.csproj" />
+    <ProjectReference Include="..\..\src\G3.Simulator\G3.Simulator.csproj" />
+    <ProjectReference Include="..\..\src\G3.Gateway\G3.Gateway.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="MQTTnet" />
+    <PackageReference Include="MQTTnet.Server" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="coverlet.collector" />
+  </ItemGroup>
+
+</Project>

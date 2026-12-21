@@ -1,0 +1,136 @@
+{
+  "uid": "g3-linea1-oee",
+  "title": "G3 · Línea 1 Moldeo — OEE, Paros y Tendencias",
+  "tags": ["g3", "iiot", "oee", "timescaledb", "isa-95"],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-8h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Disponibilidad Línea 1 (Turno)",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "g3-timescaledb" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 0.75 },
+              { "color": "green", "value": 0.90 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "rawSql": "WITH spans AS (SELECT machine_id, state, EXTRACT(EPOCH FROM (COALESCE(LEAD(event_ts) OVER (PARTITION BY machine_id ORDER BY event_ts), NOW()) - event_ts)) AS dur_sec FROM machine_state_events WHERE line_id = 'linea1' AND $__timeFilter(event_ts)) SELECT COALESCE(SUM(CASE WHEN state = 0 THEN dur_sec ELSE 0 END) / NULLIF(SUM(CASE WHEN state <> 2 THEN dur_sec ELSE 0 END), 0), 0) AS availability FROM spans;",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Calidad Línea 1 (Piezas Buenas / Totales)",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "g3-timescaledb" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 0.95 },
+              { "color": "green", "value": 0.985 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "rawSql": "WITH deltas AS (SELECT tag_path, MAX(max_val) - MIN(min_val) AS delta FROM samples_1m WHERE tag_path LIKE 'acme/laguna/moldeo/linea1/%/piezas_%' AND $__timeFilter(bucket) GROUP BY tag_path) SELECT COALESCE(SUM(CASE WHEN tag_path LIKE '%piezas_buenas' THEN delta ELSE 0 END) / NULLIF(SUM(delta), 0), 0) AS quality FROM deltas;",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "barchart",
+      "title": "Paros Principales por Máquina (segundos)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "g3-timescaledb" },
+      "targets": [
+        {
+          "rawSql": "WITH spans AS (SELECT machine_id, CASE state WHEN 1 THEN 'IDLE' WHEN 2 THEN 'PLANNED_STOP' WHEN 3 THEN 'UNPLANNED_STOP' WHEN 4 THEN 'MICROSTOP' ELSE 'RUNNING' END AS state_name, EXTRACT(EPOCH FROM (COALESCE(LEAD(event_ts) OVER (PARTITION BY machine_id ORDER BY event_ts), NOW()) - event_ts)) AS dur_sec FROM machine_state_events WHERE line_id = 'linea1' AND $__timeFilter(event_ts)) SELECT machine_id, state_name, SUM(dur_sec) AS seconds FROM spans WHERE state_name <> 'RUNNING' GROUP BY machine_id, state_name ORDER BY seconds DESC;",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "state-timeline",
+      "title": "Línea de Tiempo de Estados de Máquina (iny01, iny02, iny03)",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 5 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "g3-timescaledb" },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "RUNNING", "color": "green" }, "1": { "text": "IDLE", "color": "yellow" }, "2": { "text": "PLANNED_STOP", "color": "blue" }, "3": { "text": "UNPLANNED_STOP", "color": "red" }, "4": { "text": "MICROSTOP", "color": "orange" } } }
+          ]
+        }
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT event_ts AS time, machine_id AS metric, state AS value FROM machine_state_events WHERE line_id = 'linea1' AND $__timeFilter(event_ts) ORDER BY event_ts ASC;",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "iny01 · Vibración RMS de Motor (mm/s — agregado 1m)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "g3-timescaledb" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "velocityms",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 4.5 },
+              { "color": "red", "value": 7.1 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT bucket AS time, avg_val AS \"vib_rms_avg\", max_val AS \"vib_rms_max\" FROM samples_1m WHERE tag_path = 'acme/laguna/moldeo/linea1/iny01/motor/vibracion_rms' AND $__timeFilter(bucket) ORDER BY bucket ASC;",
+          "format": "time_series"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "iny02 · Bomba Hidráulica: Temperatura (°C) y Corriente (A)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "g3-timescaledb" },
+      "targets": [
+        {
+          "rawSql": "SELECT bucket AS time, tag_path AS metric, avg_val AS value FROM samples_1m WHERE tag_path IN ('acme/laguna/moldeo/linea1/iny02/bomba/temperatura_c', 'acme/laguna/moldeo/linea1/iny02/bomba/corriente_a') AND $__timeFilter(bucket) ORDER BY bucket ASC;",
+          "format": "time_series"
+        }
+      ]
+    }
+  ]
+}

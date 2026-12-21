@@ -17,3 +17,37 @@ services:
       - "8474:8474"
       - "1884:1884"
     restart: unless-stopped
+
+  # F3 Historian: TimescaleDB (PostgreSQL 17 + TimescaleDB 2.x)
+  timescaledb:
+    image: timescale/timescaledb:latest-pg17
+    environment:
+      POSTGRES_USER: g3
+      POSTGRES_PASSWORD: g3password
+      POSTGRES_DB: g3_historian
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./timescaledb/001_timescale_schema.sql:/docker-entrypoint-initdb.d/001_timescale_schema.sql:ro
+      - timescale_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  # F3 Visualization: Grafana pre-provisioned with TimescaleDB datasource & Line 1 OEE dashboard
+  grafana:
+    image: grafana/grafana:11.4.0
+    depends_on:
+      - timescaledb
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    restart: unless-stopped
+
+volumes:
+  timescale_data:

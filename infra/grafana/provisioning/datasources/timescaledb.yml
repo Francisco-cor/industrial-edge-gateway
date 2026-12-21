@@ -1,0 +1,18 @@
+apiVersion: 1
+
+datasources:
+  - name: G3-TimescaleDB
+    type: grafana-postgresql-datasource
+    uid: g3-timescaledb
+    access: proxy
+    url: timescaledb:5432
+    user: g3
+    secureJsonData:
+      password: g3password
+    jsonData:
+      database: g3_historian
+      sslmode: disable
+      postgresVersion: 1700
+      timescaledb: true
+    isDefault: true
+    editable: true

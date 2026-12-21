@@ -12,11 +12,14 @@
     <ProjectReference Include="..\..\src\G3.Mqtt\G3.Mqtt.csproj" />
     <ProjectReference Include="..\..\src\G3.Sparkplug\G3.Sparkplug.csproj" />
     <ProjectReference Include="..\..\src\G3.StoreAndForward\G3.StoreAndForward.csproj" />
+    <ProjectReference Include="..\..\src\G3.Historian\G3.Historian.csproj" />
+    <ProjectReference Include="..\..\src\G3.PlantData\G3.PlantData.csproj" />
     <ProjectReference Include="..\..\src\G3.Simulator\G3.Simulator.csproj" />
     <ProjectReference Include="..\..\src\G3.Gateway\G3.Gateway.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="MQTTnet" />
     <PackageReference Include="MQTTnet.Server" />
